@@ -21,3 +21,5 @@ Publiek bereikbaar via Tailscale Funnel: https://abdessamad.tail6d35c4.ts.net/
 | /bookstack | BookStack: wiki voor mijn cursusnotities (database MariaDB op intern netwerk) | ja |
 | /schaak | Schaakapp (eigen app): mijn Chess.com ratings en laatste partijen | ja |
 | /vaultwarden | Vaultwarden: mijn eigen wachtwoordmanager (werkt met de Bitwarden-apps) | eigen login |
+| /jupyter | JupyterLab: Python-notebooks voor mijn AI-oefeningen | ja |
+| /grafana | Grafana: dashboard met verkeer en fouten per dienst (data van Prometheus, intern) | ja |

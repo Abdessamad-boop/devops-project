@@ -1,6 +1,8 @@
 entryPoints:
   web:
     address: ":80"
+  metrics:
+    address: ":8082"   # enkel voor Prometheus, niet gepubliceerd
 
 providers:
   docker:
@@ -15,3 +17,9 @@ log:
   level: INFO
 
 accessLog: {}
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addServicesLabels: true
+    addRoutersLabels: true

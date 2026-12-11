@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # Prometheus meet zichzelf
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Traefik: verzoeken, foutcodes en responstijd per dienst
+  - job_name: traefik
+    static_configs:
+      - targets: ["traefik:8082"]
