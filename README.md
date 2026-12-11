@@ -20,3 +20,4 @@ Publiek bereikbaar via Tailscale Funnel: https://abdessamad.tail6d35c4.ts.net/
 | /whoami | testdienst | ja |
 | /bookstack | BookStack: wiki voor mijn cursusnotities (database MariaDB op intern netwerk) | ja |
 | /schaak | Schaakapp (eigen app): mijn Chess.com ratings en laatste partijen | ja |
+| /vaultwarden | Vaultwarden: mijn eigen wachtwoordmanager (werkt met de Bitwarden-apps) | eigen login |
