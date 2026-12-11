@@ -1,0 +1,53 @@
+# CI/CD: bij een push naar main wordt de schaakapp gebouwd en uitgerold op mijn laptop
+name: Bouwen en uitrollen
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  bouwen:
+    # stap 1: in de cloud van GitHub het image bouwen en naar ghcr.io pushen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # nodig om naar ghcr.io te pushen
+    steps:
+      # actions vastgepind op een commit-hash, zodat niemand ze stiekem kan veranderen
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./schaakapp
+          push: true
+          tags: |
+            ghcr.io/abdessamad-boop/schaakapp:latest
+            ghcr.io/abdessamad-boop/schaakapp:${{ github.sha }}
+
+  uitrollen:
+    # stap 2: op mijn laptop (self-hosted runner) de nieuwe versie ophalen en starten
+    needs: bouwen
+    runs-on: self-hosted
+    environment: productie
+    defaults:
+      run:
+        shell: powershell
+        working-directory: C:\Users\abdes\Documents\VS_code\devops-project\devops-project
+    steps:
+      - name: Laatste configuratie ophalen
+        run: git pull
+
+      - name: Nieuwe image ophalen
+        run: docker compose pull schaakapp
+
+      - name: Alles starten met de nieuwe versie
+        run: docker compose up -d
+
+      - name: Controleren
+        run: docker compose ps

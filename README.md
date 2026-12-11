@@ -53,3 +53,12 @@ Backups bekijken:
 2. De BookStack-database terugzetten uit de dump (via de backup-container, die mariadb-client heeft):
 
        docker compose run --rm --entrypoint sh backup -c 'MYSQL_PWD=$BOOKSTACK_DB_ROOT_PASSWORD mariadb --skip-ssl -h bookstack-db -u root bookstack < /restore/dumps/bookstack.sql'
+
+## Automatisch uitrollen (CI/CD)
+
+Bij elke push naar `main` start de workflow `.github/workflows/deploy.yml`:
+
+1. **bouwen** (in de cloud van GitHub): bouwt het image van de schaakapp en pusht het naar `ghcr.io`
+2. **uitrollen** (op mijn laptop, via een self-hosted runner): `git pull`, `docker compose pull` en `docker compose up -d`
+
+De actions zijn vastgepind op een commit-hash.

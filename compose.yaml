@@ -119,8 +119,8 @@ services:
       - bookstack-db  # enkel dit interne netwerk, dus niet bereikbaar voor Traefik of internet
 
   schaakapp:
-    build: ./schaakapp
-    image: schaakapp:local
+    build: ./schaakapp                             # lokaal bouwen kan nog altijd met --build
+    image: ghcr.io/abdessamad-boop/schaakapp:latest  # gebouwd door GitHub Actions
     container_name: schaakapp
     restart: unless-stopped
     security_opt:
