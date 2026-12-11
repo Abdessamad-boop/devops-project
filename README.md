@@ -2,10 +2,19 @@
 
 Projectopdracht DevOps, AP Hogeschool. Self-hosted omgeving met Docker Compose.
 
+Publiek bereikbaar via Tailscale Funnel: https://abdessamad.tail6d35c4.ts.net/
+
 ## Opstarten
 
-    docker compose up -d
+1. Kopieer `.env.example` naar `.env` en vul de waarden in
+2. Kopieer `authelia/users_database.example.yml` naar `authelia/users_database.yml` en zet je wachtwoord-hash erin
+3. Start alles:
+
+       docker compose up -d
 
 ## Diensten
 
-Publiek bereikbaar via Tailscale Funnel: https://abdessamad.tail6d35c4.ts.net/
+| Pad | Dienst | Inloggen nodig |
+|---|---|---|
+| /authelia | loginpagina (Authelia) | - |
+| /whoami | testdienst | ja |

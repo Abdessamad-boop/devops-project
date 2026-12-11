@@ -4,3 +4,8 @@
 # backups en logs horen niet in de repo
 backups/
 *.log
+
+# Authelia: gebruikers (wachtwoord-hashes) en gegevens
+authelia/users_database.yml
+authelia/db.sqlite3
+authelia/notification.txt

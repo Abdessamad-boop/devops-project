@@ -1,0 +1,6 @@
+# Kopieer naar users_database.yml en zet je eigen hash erin
+users:
+  abdessamad:
+    displayname: 'Abdessamad'
+    password: 'PLAK_HIER_JE_HASH'
+    email: 'jouw-email@voorbeeld.be'

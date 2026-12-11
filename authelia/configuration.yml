@@ -1,0 +1,32 @@
+# Startconfiguratie van Authelia.
+# {{ env "DOMAIN" }} wordt ingevuld vanuit .env (zie compose.yaml).
+# Geheimen staan niet hier maar in .env.
+
+server:
+  address: 'tcp://:9091/authelia'
+
+log:
+  level: info
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+
+access_control:
+  default_policy: deny
+  rules:
+    - domain: '{{ env "DOMAIN" }}'
+      policy: one_factor
+
+session:
+  cookies:
+    - domain: '{{ env "DOMAIN" }}'
+      authelia_url: 'https://{{ env "DOMAIN" }}/authelia'
+
+storage:
+  local:
+    path: /config/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /config/notification.txt
