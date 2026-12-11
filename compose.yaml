@@ -226,7 +226,32 @@ services:
       - "traefik.http.routers.grafana.middlewares=https-proto,authelia"
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
+  backup:
+    build: ./backup
+    image: backup:local
+    container_name: backup
+    restart: unless-stopped
+    environment:
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD}
+      BOOKSTACK_DB_ROOT_PASSWORD: ${BOOKSTACK_DB_ROOT_PASSWORD}
+      EXTERNE_REPO: ${EXTERNE_REPO:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./backups/restic:/repo-lokaal          # lokale kopie (staat in .gitignore)
+      - ./restore:/restore                     # hier komen teruggezette bestanden bij een test
+      # wat er gebackupt wordt, alleen-lezen
+      - ./authelia:/data/authelia:ro
+      - bookstack_config:/data/bookstack:ro
+      - vaultwarden_data:/data/vaultwarden:ro
+      - jupyter_work:/data/jupyter:ro
+      - grafana_data:/data/grafana:ro
+    networks:
+      - bookstack-db  # om de database te kunnen dumpen
+      - default       # internet, voor de externe kopie
+
 networks:
+  default:
   proxy:
     name: proxy
   bookstack-db:

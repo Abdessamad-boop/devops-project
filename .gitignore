@@ -9,3 +9,6 @@ backups/
 authelia/users_database.yml
 authelia/db.sqlite3
 authelia/notification.txt
+
+# teruggezette bestanden bij een restore-test
+restore/
