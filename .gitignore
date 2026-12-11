@@ -1,0 +1,6 @@
+# geheimen, nooit in Git
+.env
+
+# backups en logs horen niet in de repo
+backups/
+*.log
