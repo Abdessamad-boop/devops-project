@@ -8,6 +8,4 @@ Projectopdracht DevOps, AP Hogeschool. Self-hosted omgeving met Docker Compose.
 
 ## Diensten
 
-| Pad | Dienst |
-|---|---|
-| /whoami | testdienst |
+Publiek bereikbaar via Tailscale Funnel: https://abdessamad.tail6d35c4.ts.net/
