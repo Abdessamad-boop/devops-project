@@ -54,6 +54,81 @@ services:
       - "traefik.http.routers.whoami.entrypoints=web"
       - "traefik.http.routers.whoami.middlewares=https-proto,authelia"
 
+  bookstack:
+    image: lscr.io/linuxserver/bookstack:version-v26.03.3
+    container_name: bookstack
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Europe/Brussels
+      APP_URL: https://${DOMAIN}/bookstack
+      APP_KEY: ${BOOKSTACK_APP_KEY}
+      DB_HOST: bookstack-db
+      DB_PORT: 3306
+      DB_DATABASE: bookstack
+      DB_USERNAME: bookstack
+      DB_PASSWORD: ${BOOKSTACK_DB_PASSWORD}
+    volumes:
+      - bookstack_config:/config
+    networks:
+      - proxy         # zodat Traefik erbij kan
+      - bookstack-db  # zodat BookStack bij zijn database kan
+    depends_on:
+      - bookstack-db
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.bookstack.rule=PathPrefix(`/bookstack`)"
+      - "traefik.http.routers.bookstack.entrypoints=web"
+      - "traefik.http.routers.bookstack.middlewares=https-proto,authelia,bookstack-strip"
+      # /bookstack weghalen voor het naar de container gaat, BookStack zelf draait op /
+      - "traefik.http.middlewares.bookstack-strip.stripprefix.prefixes=/bookstack"
+      - "traefik.http.services.bookstack.loadbalancer.server.port=80"
+
+  bookstack-db:
+    image: mariadb:11.4
+    container_name: bookstack-db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: bookstack
+      MARIADB_USER: bookstack
+      MARIADB_PASSWORD: ${BOOKSTACK_DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${BOOKSTACK_DB_ROOT_PASSWORD}
+    volumes:
+      - bookstack_db:/var/lib/mysql
+    networks:
+      - bookstack-db  # enkel dit interne netwerk, dus niet bereikbaar voor Traefik of internet
+
+  schaakapp:
+    build: ./schaakapp
+    image: schaakapp:local
+    container_name: schaakapp
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CHESS_USERNAME: ${CHESS_USERNAME}
+    networks:
+      - proxy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.schaakapp.rule=PathPrefix(`/schaak`)"
+      - "traefik.http.routers.schaakapp.entrypoints=web"
+      - "traefik.http.routers.schaakapp.middlewares=https-proto,authelia,schaakapp-strip"
+      - "traefik.http.middlewares.schaakapp-strip.stripprefix.prefixes=/schaak"
+      - "traefik.http.services.schaakapp.loadbalancer.server.port=8000"
+
 networks:
   proxy:
     name: proxy
+  bookstack-db:
+    internal: true  # geen verbinding met de buitenwereld
+
+volumes:
+  bookstack_config:
+  bookstack_db:

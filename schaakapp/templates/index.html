@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schaakapp - {{ user }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; background: #f4f1ea; color: #222; }
+    h1 { margin-bottom: 0; }
+    .sub { color: #666; margin-top: .3rem; }
+    .ratings { display: flex; gap: 1rem; margin: 1.5rem 0; }
+    .kaart { flex: 1; background: white; border-radius: 10px; padding: 1rem; text-align: center; box-shadow: 0 1px 3px #0002; }
+    .kaart .getal { font-size: 2rem; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px #0002; }
+    th, td { padding: .6rem; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #769656; color: white; }
+    .Winst { color: #2e7d32; font-weight: bold; }
+    .Verlies { color: #c62828; font-weight: bold; }
+    .Remise { color: #777; font-weight: bold; }
+    .fout { background: #fdecea; padding: 1rem; border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <h1>♟ Schaakapp</h1>
+  <p class="sub">Ratings en laatste partijen van <b>{{ user }}</b> op Chess.com</p>
+
+  {% if fout %}
+    <p class="fout">Kon de gegevens van Chess.com niet ophalen: {{ fout }}</p>
+  {% else %}
+    <div class="ratings">
+      {% for naam, rating in ratings.items() %}
+        <div class="kaart"><div>{{ naam }}</div><div class="getal">{{ rating }}</div></div>
+      {% endfor %}
+    </div>
+
+    <h2>Laatste partijen</h2>
+    <table>
+      <tr><th>Datum</th><th>Type</th><th>Kleur</th><th>Tegenstander</th><th>Uitslag</th></tr>
+      {% for p in partijen %}
+        <tr>
+          <td>{{ p.datum }}</td>
+          <td>{{ p.type }}</td>
+          <td>{{ p.kleur }}</td>
+          <td>{{ p.tegenstander }} ({{ p.tegenstander_rating }})</td>
+          <td><a class="{{ p.uitslag }}" href="{{ p.link }}" target="_blank">{{ p.uitslag }}</a></td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+</body>
+</html>
