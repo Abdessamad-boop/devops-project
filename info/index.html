@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-hosted setup van Abdessamad</title>
+  <style>
+    :root { --groen: #2f7d5b; --grijs: #5b6470; --lijn: #d9dee4; }
+    body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; background: #f6f7f9; color: #1d2430; line-height: 1.55; }
+    header { background: #1d2430; color: white; padding: 2.5rem 1.5rem; }
+    header h1 { margin: 0 0 .4rem; font-size: 2rem; }
+    header p { margin: 0; color: #c7ced8; }
+    main { max-width: 980px; margin: 0 auto; padding: 1.5rem; }
+    section { background: white; border: 1px solid var(--lijn); border-radius: 10px; padding: 1.2rem 1.5rem; margin-bottom: 1.2rem; }
+    h2 { margin-top: 0; font-size: 1.3rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    th, td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--lijn); vertical-align: top; }
+    th { color: var(--grijs); font-weight: 600; }
+    a { color: var(--groen); }
+    code { background: #eef1f4; padding: .1rem .35rem; border-radius: 4px; font-size: .9em; }
+    .tag { display: inline-block; font-size: .8rem; padding: .1rem .5rem; border-radius: 99px; background: #e6f2ec; color: var(--groen); white-space: nowrap; }
+    .tag.open { background: #eef1f4; color: var(--grijs); }
+    .schema { background: #f3f4f6; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: .9rem; line-height: 1.4; }
+    footer { text-align: center; color: var(--grijs); font-size: .85rem; padding: 1rem 0 2rem; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Self-hosted setup</h1>
+  <p>Projectopdracht DevOps, AP Hogeschool. Een kleine eigen cloud op mijn laptop, met diensten die ik zelf gebruik als student.</p>
+</header>
+
+<main>
+  <section>
+    <h2>Hoe werkt het?</h2>
+    <p>Alles draait in Docker-containers op mijn eigen laptop, beschreven in één <code>compose.yaml</code>.</p>
+    <ol>
+      <li><b>Tailscale Funnel</b> maakt mijn laptop bereikbaar vanaf het internet en regelt de <b>HTTPS</b>.</li>
+      <li>Het verkeer komt binnen bij <b>Traefik</b>, de reverse proxy. Traefik kijkt naar het pad (bv. <code>/bookstack</code>) en stuurt het naar de juiste container.</li>
+      <li>Voor de meeste diensten vraagt Traefik eerst aan <b>Authelia</b> of je ingelogd bent. Zo log je één keer in voor alles (single sign-on).</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Schema van de diensten en netwerken</h2>
+    <pre class="schema">
+Internet
+   |
+   v
+Tailscale Funnel   (hier gebeurt de HTTPS)
+   |
+   v
+Traefik (reverse proxy)  ---- vraagt aan Authelia: ben je ingelogd?
+   |
+   |  netwerk: proxy
+   +--> /            Infopagina
+   +--> /authelia    Authelia
+   +--> /bookstack   BookStack ----+
+   +--> /schaak      Schaakapp     |
+   +--> /vaultwarden Vaultwarden   |
+   +--> /jupyter     JupyterLab    |
+   +--> /grafana     Grafana ---+  |
+                                |  |
+   netwerk: monitoring (intern) |  |  netwerk: bookstack-db (intern)
+                                v  v
+                        Prometheus  MariaDB  &lt;-- Backup (Restic)
+                            |
+                            +--> haalt metingen op bij Traefik
+</pre>
+    <p>De databases en Prometheus zitten op <b>interne netwerken</b>. Die hebben geen verbinding met de buitenwereld en Traefik kan er niet bij. Alleen de dienst die ze nodig heeft, kan ermee praten.</p>
+  </section>
+
+  <section>
+    <h2>Diensten en waarom ze er staan</h2>
+    <table>
+      <tr><th>Dienst</th><th>Wat het doet</th><th>Waarom ik het gebruik</th><th>Login</th></tr>
+      <tr><td><a href="/bookstack">BookStack</a></td><td>Wiki met boeken, hoofdstukken en pagina's. Gebruikt een MariaDB-database.</td><td>Mijn cursusnotities per vak op één plek, doorzoekbaar en bereikbaar vanaf elk toestel.</td><td><span class="tag">Authelia</span></td></tr>
+      <tr><td><a href="/schaak">Schaakapp</a></td><td>Eigen app (Python, Flask). Toont mijn ratings en laatste partijen van Chess.com.</td><td>Ik schaak veel en wil mijn vooruitgang snel kunnen opvolgen.</td><td><span class="tag">Authelia</span></td></tr>
+      <tr><td><a href="/vaultwarden/">Vaultwarden</a></td><td>Wachtwoordmanager, werkt met de Bitwarden-apps.</td><td>Mijn wachtwoorden zelf beheren in plaats van bij een bedrijf.</td><td><span class="tag">eigen login</span></td></tr>
+      <tr><td><a href="/jupyter">JupyterLab</a></td><td>Python-notebooks in de browser.</td><td>Mijn AI-oefeningen maken vanaf eender welke pc, ook op school.</td><td><span class="tag">Authelia</span></td></tr>
+      <tr><td><a href="/grafana">Grafana</a></td><td>Dashboard met verkeer, fouten en responstijd per dienst. De data komt van Prometheus.</td><td>Zien of alles werkt en of mijn laptop het aankan.</td><td><span class="tag">Authelia</span></td></tr>
+      <tr><td><a href="/authelia">Authelia</a></td><td>Loginpagina en single sign-on voor de andere diensten.</td><td>Eén keer inloggen, en niemand anders kan aan mijn diensten.</td><td><span class="tag open">-</span></td></tr>
+      <tr><td>Infopagina</td><td>Deze pagina (nginx).</td><td>Uitleg over hoe mijn setup in elkaar zit.</td><td><span class="tag open">publiek</span></td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Beveiliging en hygiëne</h2>
+    <ul>
+      <li>Wachtwoorden en sleutels staan in een <code>.env</code>-bestand, dat niet in Git staat.</li>
+      <li>Elk image heeft een vaste versie, geen <code>latest</code>.</li>
+      <li>Geen enkele poort staat open naar het netwerk: alles hangt aan <code>127.0.0.1</code> en komt binnen via Tailscale.</li>
+      <li>Traefik zet een container alleen publiek als die zelf <code>traefik.enable=true</code> heeft.</li>
+      <li>Diensten zitten in aparte netwerken, zodat ze alleen kunnen praten met wat ze nodig hebben.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Backups</h2>
+    <p>Elke dag maakt een backup-container eerst een dump van de database, en daarna een <b>versleutelde</b> backup met <b>Restic</b> van alle gegevens. Er blijven 7 dagelijkse, 4 wekelijkse en 3 maandelijkse backups bewaard. Het terugzetten van een backup is getest.</p>
+  </section>
+
+  <section>
+    <h2>Versiebeheer en automatisering</h2>
+    <p>Alle configuratie en code staat in Git op <a href="https://github.com/Abdessamad-boop/devops-project">GitHub</a>. De historiek van de commits toont hoe het project stap voor stap gegroeid is.</p>
+  </section>
+</main>
+
+<footer>Abdessamad, 2ITAI, AP Hogeschool Antwerpen</footer>
+</body>
+</html>

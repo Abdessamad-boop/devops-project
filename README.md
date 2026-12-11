@@ -16,6 +16,7 @@ Publiek bereikbaar via Tailscale Funnel: https://abdessamad.tail6d35c4.ts.net/
 
 | Pad | Dienst | Inloggen nodig |
 |---|---|---|
+| / | infopagina (nginx): uitleg en schema van de setup | nee, publiek |
 | /authelia | loginpagina (Authelia) | - |
 | /whoami | testdienst | ja |
 | /bookstack | BookStack: wiki voor mijn cursusnotities (database MariaDB op intern netwerk) | ja |
