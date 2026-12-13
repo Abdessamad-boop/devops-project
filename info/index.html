@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mijn self-hosted setup</title>
 <style>
-  body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 10px; }
+  body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 10px; line-height: 1.4; }
   pre { background: #eee; padding: 10px; overflow-x: auto; }
   code { background: #eee; }
 </style>
@@ -13,9 +13,9 @@
 <body>
 
 <h1>Mijn self-hosted setup</h1>
-<p>Project voor DevOps (AP Hogeschool), 2ITAI. Alles draait in Docker op mijn laptop en is bereikbaar via Tailscale Funnel.
-Op deze pagina staat per dienst wat het doet, waarom ik het gebruik en hoe het ingesteld is. Onderaan staat hoe de deployment werkt, met een schema.</p>
-
+<p>DevOps project, AP Hogeschool. Alles draait op mijn eigen laptop en is publiek bereikbaar op
+<code>https://abdessamad.tail6d35c4.ts.net</code>. De code staat op
+<a href="https://github.com/Abdessamad-boop/devops-project">GitHub</a>.</p>
 <p>Diensten:
 <a href="/bookstack">BookStack</a> |
 <a href="/schaak">Schaakapp</a> |
@@ -23,131 +23,130 @@ Op deze pagina staat per dienst wat het doet, waarom ik het gebruik en hoe het i
 <a href="/jupyter">JupyterLab</a> |
 <a href="/grafana">Grafana</a></p>
 
-<p>Code: <a href="https://github.com/Abdessamad-boop/devops-project">github.com/Abdessamad-boop/devops-project</a></p>
-
-<hr>
-
 <h1>Diensten</h1>
-<h2>Traefik</h2>
-<h3>algemeen doel</h3>
-<p>Traefik is een reverse proxy. Al het verkeer komt binnen bij Traefik en Traefik stuurt het door naar de juiste container op basis van het pad, bv. <code>/bookstack</code> gaat naar BookStack.</p>
-<h3>motivatie</h3>
-<p>Traefik werd gezien in de les en werkt goed samen met Docker. Ik moet de routes niet apart instellen maar zet ze gewoon als labels bij elke dienst in <code>compose.yaml</code>. Bij Nginx Proxy Manager moet je alles klikken in een webinterface, dat staat dan niet in Git.</p>
-<h3>technische opmerkingen</h3>
-<ul>
-<li><code>exposedByDefault: false</code>: een container is alleen bereikbaar als hij zelf <code>traefik.enable=true</code> heeft.</li>
-<li>De poorten 80 en 8080 hangen aan <code>127.0.0.1</code>, dus alleen mijn laptop zelf en Tailscale kunnen erbij, niet iemand op hetzelfde wifi.</li>
-<li>Traefik maakt geen certificaten aan, want Tailscale Funnel doet de HTTPS. Daarom zet de middleware <code>https-proto</code> de header <code>X-Forwarded-Proto: https</code>, anders denken Authelia en de andere diensten dat het verzoek http was.</li>
-<li>De Docker socket is alleen-lezen (<code>:ro</code>) gemount, omdat toegang tot de socket een risico is.</li>
-<li>Versie v3.6, want v3.5 werkte niet met Docker 29 (fout 400 bij de Docker API).</li>
-<li>Traefik geeft metrics door op poort 8082 voor Prometheus, die poort is niet publiek.</li>
-</ul>
-<h2>Authelia</h2>
-<h3>algemeen doel</h3>
-<p>Authelia is een loginpagina met single sign-on. Je logt één keer in en kunt daarna aan al je diensten.</p>
-<h3>motivatie</h3>
-<p>Ik wil niet dat iedereen op internet aan mijn notities of notebooks kan. Ik heb Authelia gekozen en niet Authentik of Keycloak, omdat Authelia maar één container is, weinig RAM gebruikt en met een paar yaml-bestanden werkt. Dat is beter voor een laptop.</p>
-<h3>technische opmerkingen</h3>
-<ul>
-<li>Traefik gebruikt de middleware <code>authelia</code> (forwardAuth): bij elk verzoek vraagt Traefik eerst aan Authelia of je ingelogd bent.</li>
-<li>Authelia draait op het pad <code>/authelia</code>.</li>
-<li>Gebruikers staan in <code>authelia/users_database.yml</code> met een argon2-hash. Dat bestand staat niet in Git, er is een voorbeeld <code>users_database.example.yml</code>.</li>
-<li>De geheimen (sessie, encryptie) staan in <code>.env</code>. Het domein wordt ingevuld met de template-filter van Authelia.</li>
-<li><code>default_policy: deny</code>: alles is geblokkeerd tenzij een regel het toelaat.</li>
-<li>Authelia gebruikt SQLite, die database telt dus niet als de "app met database".</li>
-</ul>
-<h2>Infopagina</h2>
-<h3>algemeen doel</h3>
-<p>Een simpele HTML-pagina die uitlegt hoe mijn setup werkt, met een schema en waarom elke dienst er staat.</p>
-<h3>motivatie</h3>
-<p>Dat vraagt de opdracht. Ik gebruik nginx omdat dat de simpelste webserver is voor een paar statische bestanden.</p>
-<h3>technische opmerkingen</h3>
-<ul>
-<li>Staat op <code>/</code> en is publiek, er staan geen geheimen op.</li>
-<li>Traefik kiest altijd de langste regel, dus <code>/bookstack</code> gaat voor <code>/</code>. De infopagina krijgt alleen wat nergens anders bij past.</li>
-<li>De map <code>info/</code> wordt alleen-lezen in de container gezet.</li>
-</ul>
-<h2>BookStack (met MariaDB)</h2>
-<h3>algemeen doel</h3>
-<p>BookStack is een wiki. Je maakt boeken met hoofdstukken en pagina's, en je kunt alles doorzoeken.</p>
-<h3>motivatie</h3>
-<p>Ik gebruik het voor mijn notities van de lessen, met één boek per vak. Zo heb ik ze op elk toestel. OneNote en Notion staan bij een bedrijf. Wiki.js heb ik niet gekozen omdat het niet werkt onder een pad, en ik heb maar één adres.</p>
-<h3>technische opmerkingen</h3>
-<ul>
-<li>Dit is mijn app met database. De database is MariaDB.</li>
-<li>MariaDB zit alleen op het netwerk <code>bookstack-db</code> met <code>internal: true</code>. Traefik en het internet kunnen er niet bij, alleen BookStack en de backup-container.</li>
-<li>BookStack zit op twee netwerken: <code>proxy</code> voor Traefik en <code>bookstack-db</code> voor de database.</li>
-<li><code>APP_URL</code> bevat <code>/bookstack</code> en Traefik haalt <code>/bookstack</code> weg met <code>stripprefix</code> voor het naar de container gaat.</li>
-<li>De wachtwoorden van de database en de <code>APP_KEY</code> staan in <code>.env</code>.</li>
-<li>Ik gebruik named volumes en geen mappen, omdat dat op Windows problemen met rechten geeft.</li>
-<li>BookStack heeft ook nog een eigen login voor de rechten in de wiki. Het standaard wachtwoord heb ik veranderd.</li>
-</ul>
+
 <h2>Schaakapp (eigen app)</h2>
 <h3>algemeen doel</h3>
-<p>Een kleine webapp die ik zelf geschreven heb in Python met Flask. Ze toont mijn ratings (rapid, blitz, bullet) en mijn laatste 10 partijen van Chess.com.</p>
+<p>Een kleine webapp die ik zelf geschreven heb in Python met Flask. Ze toont mijn rating op Chess.com voor rapid, blitz en bullet, en mijn laatste 10 partijen met de tegenstander en de uitslag.</p>
 <h3>motivatie</h3>
-<p>Ik schaak veel en wil snel zien hoe mijn rating evolueert en hoe mijn laatste partijen gingen, zonder door de site van Chess.com te moeten klikken.</p>
+<p>Ik schaak veel en probeer mijn rating omhoog te krijgen. Met deze app zie ik alles in één oogopslag, zonder door de site van Chess.com te klikken.</p>
 <h3>technische opmerkingen</h3>
 <ul>
-<li>De gegevens komen van de publieke API van Chess.com, ik heb geen sleutel nodig.</li>
-<li>De gebruikersnaam staat in <code>.env</code> (<code>CHESS_USERNAME</code>).</li>
-<li>De <code>Dockerfile</code> installeert eerst de requirements, zodat Docker die laag kan hergebruiken. De app draait met gunicorn en niet als root.</li>
-<li>Er is een health check op <code>/health</code>. Traefik stuurt pas verkeer naar de container als die healthy is. Met <code>start_interval: 2s</code> gaat dat snel bij het opstarten.</li>
-<li>Het image wordt gebouwd door GitHub Actions en staat op <code>ghcr.io/abdessamad-boop/schaakapp</code>, met de commit-hash als tag.</li>
-<li>Er zijn tests in <code>test_app.py</code> met pytest. De API van Chess.com wordt daarin vervangen door nepgegevens, zodat de tests niet van internet afhangen.</li>
+<li>De gegevens komen live van de publieke API van Chess.com, daar is geen sleutel voor nodig. De app bewaart zelf niets, dus er is geen database nodig.</li>
+<li>Mijn gebruikersnaam staat in .env, zodat ik die kan veranderen zonder de code aan te passen.</li>
+<li>De Dockerfile installeert eerst de requirements en kopieert pas daarna de code. Zo moet Docker de pakketten niet opnieuw installeren als alleen de code verandert.</li>
+<li>De container draait niet als root en start met gunicorn.</li>
+<li>Er is een healthcheck op /health. Traefik stuurt pas verkeer naar de container als die healthy is.</li>
+<li>Er zijn 3 tests met pytest. Die gebruiken nepgegevens in plaats van de echte API, zodat ze niet afhangen van internet.</li>
 </ul>
+
+<h2>BookStack</h2>
+<h3>algemeen doel</h3>
+<p>Een wiki waarin je boeken maakt met hoofdstukken en pagina's. Alles is doorzoekbaar.</p>
+<h3>motivatie</h3>
+<p>Ik gebruik het voor mijn notities van de lessen, met een boek per vak. Zo heb ik alles op één plek en kan ik het lezen op mijn laptop, op school of op mijn gsm. OneNote en Notion kunnen dat ook, maar dan staan mijn notities bij een bedrijf. Wiki.js heb ik ook bekeken, maar dat werkt niet onder een pad en ik heb maar één adres.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+<li>Dit is mijn app met database. BookStack gebruikt MariaDB. BookStack start pas als de database healthy is (depends_on met service_healthy).</li>
+<li>MariaDB zit alleen op het netwerk bookstack-db, en dat netwerk is internal. Traefik en het internet kunnen dus niet aan de database, alleen BookStack en de backup.</li>
+<li>BookStack denkt dat het op / draait. Traefik haalt /bookstack uit het pad met de middleware stripprefix, en in APP_URL staat het volledige adres zodat de links kloppen.</li>
+<li>De wachtwoorden van de database en de APP_KEY staan in .env.</li>
+<li>BookStack heeft nog een eigen login voor de rechten in de wiki. Het standaard wachtwoord heb ik meteen veranderd.</li>
+</ul>
+
 <h2>Vaultwarden</h2>
 <h3>algemeen doel</h3>
-<p>Een wachtwoordmanager. Het is een lichte versie van de Bitwarden-server en werkt met de gewone Bitwarden-apps en browserextensie.</p>
+<p>Een wachtwoordmanager. Het is een lichte versie van de Bitwarden server en werkt met de gewone Bitwarden apps en browserextensie.</p>
 <h3>motivatie</h3>
-<p>Ik wil mijn wachtwoorden zelf bijhouden en niet bij een bedrijf zoals LastPass. De officiële Bitwarden-server heeft veel containers en een zware database nodig. Vaultwarden is één container.</p>
+<p>Ik wil mijn wachtwoorden zelf bijhouden en niet bij een bedrijf zoals LastPass. De officiële Bitwarden server heeft veel containers en een zware database nodig. Vaultwarden is één container en dat is genoeg voor mij.</p>
 <h3>technische opmerkingen</h3>
 <ul>
-<li>Vaultwarden zit niet achter Authelia, want de Bitwarden-apps kunnen niet door de loginpagina van Authelia. Vaultwarden heeft zelf een sterke login met een masterwachtwoord.</li>
-<li><code>SIGNUPS_ALLOWED</code> staat op false nadat ik mijn account gemaakt heb, anders kan iedereen een account maken.</li>
-<li><code>DOMAIN</code> bevat het pad <code>/vaultwarden</code>. Traefik stuurt <code>/vaultwarden</code> door naar <code>/vaultwarden/</code>, anders laden de afbeeldingen en scripts niet.</li>
+<li>Vaultwarden zit niet achter Authelia. De Bitwarden app op mijn gsm kan niet door de loginpagina van Authelia. Vaultwarden heeft zelf een sterke login met een masterwachtwoord, en de kluis is daarmee versleuteld.</li>
+<li>Registreren staat uit (SIGNUPS_ALLOWED=false) nadat ik mijn account gemaakt heb, anders kan iedereen een account maken op mijn server.</li>
+<li>In DOMAIN staat het pad /vaultwarden. Traefik stuurt /vaultwarden door naar /vaultwarden/, anders laden de afbeeldingen en scripts niet.</li>
 </ul>
+
 <h2>JupyterLab</h2>
 <h3>algemeen doel</h3>
-<p>Python-notebooks in de browser. Numpy, pandas, matplotlib en scikit-learn zijn al geïnstalleerd.</p>
+<p>Python notebooks in de browser. Numpy, pandas en scikit-learn zijn al geïnstalleerd.</p>
 <h3>motivatie</h3>
-<p>Ik studeer AI en maak veel oefeningen in notebooks. Zo kan ik op elke pc verder werken, ook op school. Google Colab kan ook, maar dan staan mijn bestanden bij Google en moet ik telkens alles opnieuw installeren.</p>
+<p>Voor mijn AI vakken maak ik veel oefeningen in notebooks. Zo kan ik op elke pc verder werken, ook op school. Google Colab kan ook, maar dan staan mijn bestanden bij Google en moet ik elke keer opnieuw pakketten installeren.</p>
 <h3>technische opmerkingen</h3>
 <ul>
-<li><code>base_url=/jupyter</code> zodat Jupyter onder het pad werkt.</li>
+<li>base_url staat op /jupyter, zodat Jupyter zelf weet dat het onder dat pad draait.</li>
 <li>De token van Jupyter staat uit, omdat Authelia de toegang al beschermt.</li>
-<li>De notebooks in de map <code>work</code> worden bewaard in een volume en zitten in de backup.</li>
+<li>Mijn notebooks in de map work staan in een volume, zodat ze blijven als de container opnieuw gemaakt wordt. Dat volume zit ook in de backup.</li>
 </ul>
+
 <h2>Grafana en Prometheus</h2>
 <h3>algemeen doel</h3>
-<p>Prometheus verzamelt metingen en Grafana toont die als grafieken. Ik zie hoeveel verzoeken er zijn per dienst, welke foutcodes en hoe snel de diensten antwoorden.</p>
+<p>Prometheus haalt elke 15 seconden metingen op bij Traefik en bewaart die. Grafana toont ze als grafieken: hoeveel verzoeken er zijn per dienst, welke foutcodes er zijn en hoe snel de diensten antwoorden.</p>
 <h3>motivatie</h3>
-<p>Zo zie ik of alles werkt en of er fouten zijn. Dit werd ook gezien in de les over monitoring. Uptime Kuma had ik ook kunnen nemen, maar dat werkt niet onder een pad.</p>
+<p>Zo zie ik of alles werkt en of er fouten zijn. Dit zagen we ook in de les over monitoring. Uptime Kuma had ik ook kunnen nemen, maar dat werkt niet onder een pad.</p>
 <h3>technische opmerkingen</h3>
 <ul>
-<li>Traefik geeft de metingen, Prometheus haalt ze elke 15 seconden op en houdt ze 15 dagen bij.</li>
-<li>Prometheus zit alleen op het netwerk <code>monitoring</code> (intern), het is niet publiek.</li>
-<li>Grafana zit op <code>proxy</code> en <code>monitoring</code>.</li>
-<li>De databron en het dashboard worden automatisch ingeladen (provisioning), ik moet niets klikken.</li>
-<li>Grafana gebruikt auth proxy: Authelia stuurt de header <code>Remote-User</code> mee, dus je hoeft niet nog eens in te loggen.</li>
+<li>Prometheus zit alleen op het interne netwerk monitoring. Grafana zit op monitoring en op proxy.</li>
+<li>Prometheus bewaart de metingen 15 dagen, zodat mijn schijf niet volloopt.</li>
+<li>De koppeling met Prometheus en het dashboard worden automatisch ingeladen uit bestanden in de repo (provisioning). Ik moet dus niets klikken en het is reproduceerbaar.</li>
+<li>Grafana leest de gebruiker uit de header Remote-User die Authelia meestuurt, dus ik moet niet nog eens inloggen.</li>
 </ul>
-<h2>Backup (Restic)</h2>
+
+<h2>Authelia</h2>
+<h3>algemeen doel</h3>
+<p>Een loginpagina met single sign-on. Je logt één keer in en daarna kan je aan alle diensten die erachter zitten.</p>
+<h3>motivatie</h3>
+<p>Mijn diensten staan publiek op het internet, en ik wil niet dat iedereen aan mijn notities of notebooks kan. Met Authelia moet ik maar één keer inloggen. Authentik en Keycloak kunnen het ook, maar die zijn veel zwaarder. Authelia is één container met een paar yaml bestanden, dat past beter op een laptop.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+<li>Traefik gebruikt de middleware forwardAuth: bij elk verzoek vraagt Traefik eerst aan Authelia of je ingelogd bent. Zo niet, dan kom je op de loginpagina.</li>
+<li>default_policy staat op deny. Alles is geblokkeerd tenzij een regel het toelaat.</li>
+<li>De gebruikers staan in users_database.yml met een argon2 hash van het wachtwoord. Dat bestand staat niet in Git.</li>
+<li>De geheimen staan in .env.</li>
+</ul>
+
+<h2>Traefik</h2>
+<h3>algemeen doel</h3>
+<p>De reverse proxy. Al het verkeer komt binnen bij Traefik, en Traefik stuurt het naar de juiste container op basis van het pad, bv. /bookstack gaat naar BookStack.</p>
+<h3>motivatie</h3>
+<p>Ik heb maar één adres en meerdere diensten, dus ik heb een reverse proxy nodig. Traefik zagen we in de les. De routes staan als labels bij elke dienst in compose.yaml, dus alles staat in Git. Bij Nginx Proxy Manager klik je alles in een website en staat het niet in Git.</p>
+<h3>technische opmerkingen</h3>
+<ul>
+<li>exposedByDefault staat op false. Een container is alleen bereikbaar als hij zelf traefik.enable=true heeft, zo zet ik nooit per ongeluk iets publiek.</li>
+<li>Poort 80 hangt aan 127.0.0.1. Alleen mijn laptop en Tailscale kunnen erbij, niet iemand op hetzelfde wifi.</li>
+<li>Traefik maakt geen certificaten aan, want Tailscale doet de HTTPS. Daarom zet de middleware https-proto de header X-Forwarded-Proto op https. Anders denken de diensten dat het verzoek http was.</li>
+<li>De Docker socket is alleen-lezen gemount, omdat toegang tot de socket een risico is.</li>
+<li>Ik gebruik v3.6, want v3.5 werkte niet met Docker 29.</li>
+</ul>
+
+<h2>Backup</h2>
 <h3>algemeen doel</h3>
 <p>Een container die elke dag een backup maakt met Restic.</p>
 <h3>motivatie</h3>
-<p>Mijn wachtwoorden en notities staan op mijn laptop, als die kapot gaat wil ik niets kwijt zijn. Ik heb Restic gekozen omdat het automatisch versleutelt, alleen opslaat wat veranderd is en ook naar S3-opslag zoals Backblaze kan.</p>
+<p>Mijn notities, wachtwoorden en notebooks staan op mijn laptop. Als die kapot of gestolen wordt, wil ik niets kwijt zijn. Restic versleutelt alles, slaat alleen op wat veranderd is en kan naar Backblaze.</p>
 <h3>technische opmerkingen</h3>
 <ul>
-<li>Eerst een dump van de BookStack-database met <code>mariadb-dump</code>, want een kopie van de databasebestanden kan half geschreven zijn.</li>
-<li>Daarna een backup van de dump en van de volumes van Authelia, BookStack, Vaultwarden, JupyterLab en Grafana. Prometheus niet, dat zijn alleen metingen.</li>
-<li>Twee kopieën: lokaal in <code>backups/restic</code> en extern in Backblaze B2.</li>
-<li>Er blijven 7 dagelijkse, 4 wekelijkse en 3 maandelijkse backups over.</li>
-<li>De automatische backup wacht 10 minuten na het opstarten, zodat hij niet tegelijk loopt met een backup die ik met de hand start.</li>
-<li>Terugzetten heb ik getest: een boek in BookStack verwijderd en daarna teruggezet uit de backup. De commando's staan in de README.</li>
+<li>Eerst maakt de container een dump van de BookStack database met mariadb-dump. Een kopie van de databasebestanden zelf kan half geschreven zijn, een dump niet.</li>
+<li>Daarna maakt Restic een backup van de dump en van de volumes van Authelia, BookStack, Vaultwarden, JupyterLab en Grafana. Prometheus niet, dat zijn alleen metingen.</li>
+<li>Er zijn twee kopieën: lokaal op mijn laptop en extern in Backblaze B2.</li>
+<li>Er blijven 7 dagelijkse, 4 wekelijkse en 3 maandelijkse backups bewaard.</li>
+<li>Terugzetten heb ik getest: ik heb een boek in BookStack verwijderd, de backup teruggezet met restic restore en de dump terug in MariaDB geladen. Het boek was terug.</li>
 </ul>
+
+<h2>Infopagina</h2>
+<h3>algemeen doel</h3>
+<p>Deze pagina. Ze legt uit hoe mijn setup werkt.</p>
+<h3>motivatie</h3>
+<p>Dat vraagt de opdracht. nginx is de simpelste webserver om een HTML bestand te tonen.</p>
+<h3>technische opmerkingen</h3>
+<p>De pagina staat op / zonder login, er staan geen geheimen op. De map info wordt alleen-lezen in de container gezet.</p>
+
 <h1>Deployment</h1>
-<p>Alles draait in Docker op mijn eigen Windows-laptop en staat in één <code>compose.yaml</code>. De laptop is bereikbaar via Tailscale Funnel: dat geeft een publiek adres (<code>https://abdessamad.tail6d35c4.ts.net</code>) en regelt de HTTPS. Funnel stuurt het verkeer naar poort 80 op <code>127.0.0.1</code>, en daar luistert Traefik. Omdat Funnel maar één adres geeft, gebruik ik paden in plaats van subdomeinen.</p>
-<pre><code>Internet
+
+<h2>Opbouw</h2>
+<p>Alles draait in Docker op mijn laptop met Windows. De 11 containers staan in één compose.yaml, elk image heeft een vaste versie en de wachtwoorden staan in een .env bestand dat niet in Git staat. Door restart: unless-stopped start alles vanzelf opnieuw als Docker opstart.</p>
+<p>Van buiten komt het verkeer binnen via Tailscale Funnel. Tailscale legt zelf een verbinding naar buiten, dus ik moet geen poort openzetten op mijn router en heb geen VPS nodig. Funnel regelt de HTTPS en stuurt alles door naar Traefik op poort 80. Omdat ik maar één adres heb, werk ik met paden in plaats van subdomeinen. De diensten die Traefik moet bereiken zitten op het netwerk proxy. De database van BookStack en Prometheus zitten op aparte interne netwerken, zodat alleen de dienst die ze nodig heeft erbij kan.</p>
+<pre>
+Internet
    |
 Tailscale Funnel (https)
    |
@@ -159,24 +158,18 @@ Traefik  ---  Authelia (login)
    +-- /vaultwarden Vaultwarden
    +-- /jupyter     JupyterLab
    +-- /grafana     Grafana ------ Prometheus (intern netwerk)
-</code></pre>
-<p>Bij elke push naar <code>main</code> start GitHub Actions (<code>.github/workflows/deploy.yml</code>). Eerst draait de job "testen" bij GitHub: die voert de tests van de schaakapp uit. Als die lukken, bouwt de job "bouwen" het image en zet het op <code>ghcr.io</code>, met de commit-hash als tag. De job "uitrollen" draait op mijn laptop via een self-hosted runner: die doet <code>git pull</code>, zet de commit-hash als <code>SCHAAKAPP_TAG</code> in <code>.env</code>, en doet <code>docker compose pull</code> en <code>docker compose up -d --remove-orphans</code>. Zo draait in productie altijd een vaste versie en geen <code>latest</code>, en kan ik terug naar een oude versie door een oude hash in <code>.env</code> te zetten. Zo staat elke wijziging automatisch online. De workflow start alleen bij een push naar <code>main</code>, dus pull requests van anderen kunnen geen code op mijn laptop laten draaien. De actions zijn vastgepind op een commit-hash.</p>
-<h2>Zelf opzetten</h2>
-<ol>
-<li>Installeer Docker Desktop (met WSL2), Git en Tailscale.</li>
-<li>Clone de repo en ga in de map.</li>
-<li>Kopieer <code>.env.example</code> naar <code>.env</code> en vul alles in:</li>
-<li><code>DOMAIN</code>: je eigen Tailscale-adres</li>
-<li>de Authelia-geheimen: lange willekeurige tekst, bv. met <code>docker run --rm authelia/authelia:4.39 authelia crypto rand --length 64 --charset alphanumeric</code></li>
-<li><code>BOOKSTACK_APP_KEY</code>: met <code>docker run -it --rm --entrypoint /bin/bash lscr.io/linuxserver/bookstack:version-v26.03.3 appkey</code></li>
-<li>de andere wachtwoorden: willekeurige tekst</li>
-<li><code>EXTERNE_REPO</code> en de keys van Backblaze mogen leeg blijven, dan is de backup alleen lokaal</li>
-<li>Kopieer <code>authelia/users_database.example.yml</code> naar <code>authelia/users_database.yml</code> en zet er een hash in met <code>docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'JouwWachtwoord'</code>.</li>
-<li>Start alles: <code>docker compose up -d --build</code></li>
-<li>Zet Funnel aan: <code>tailscale funnel --bg 80</code></li>
-<li>Ga naar <code>/vaultwarden/</code> en maak je account, zet daarna <code>VAULTWARDEN_SIGNUPS_ALLOWED=false</code> en doe opnieuw <code>docker compose up -d</code>.</li>
-<li>Voor CI/CD: voeg een self-hosted runner toe bij de repo (Settings, Actions, Runners) en pas in <code>deploy.yml</code> de <code>working-directory</code> aan naar je eigen map.</li>
-</ol>
+
+backup: elke dag naar mijn laptop en Backblaze B2
+</pre>
+
+<h2>Van push tot online</h2>
+<p>Als ik iets push naar main, start GitHub Actions. Eerst worden bij GitHub de tests van de schaakapp uitgevoerd. Lukken die, dan wordt het image gebouwd en op ghcr.io gezet met de commit hash als versie. Daarna neemt een self-hosted runner op mijn laptop het over: die doet <code>git pull</code>, zet de nieuwe versie in .env en start alles opnieuw met <code>docker compose up -d</code>. Ook aanpassingen aan compose.yaml komen zo automatisch online.</p>
+<p>Omdat er nooit latest draait maar een vaste versie, kan ik terug naar een oude versie door een oude hash in .env te zetten. De actions zijn vastgepind op een commit hash, en de workflow start alleen bij een push naar main, zodat niemand anders code op mijn laptop kan laten draaien.</p>
+
+<h2>Opnieuw opzetten</h2>
+<p>Om dit op een andere computer op te zetten installeer je Docker Desktop, Git en Tailscale en clone je de repo. Kopieer .env.example naar .env en vul het in met lange willekeurige wachtwoorden. De APP_KEY van BookStack maak je met <code>docker run -it --rm --entrypoint /bin/bash lscr.io/linuxserver/bookstack:version-v26.03.3 appkey</code>.</p>
+<p>Maak dan authelia/users_database.yml aan met onder users je gebruikersnaam met displayname, email en password. De hash voor het wachtwoord maak je met <code>docker run --rm authelia/authelia:4.39 authelia crypto hash generate argon2 --password 'JouwWachtwoord'</code>.</p>
+<p>Daarna start je alles met <code>docker compose up -d --build</code> en zet je Funnel aan met <code>tailscale funnel --bg 80</code>. Maak je account in Vaultwarden en zet VAULTWARDEN_SIGNUPS_ALLOWED daarna op false. Voor de CI/CD voeg je een self-hosted runner toe bij de repo en pas je de map in deploy.yml aan.</p>
 
 </body>
 </html>
