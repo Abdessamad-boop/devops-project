@@ -20,9 +20,9 @@ doe_backup() {
   for repo in $REPOS; do
     echo "-- Repository: $repo"
     restic -r "$repo" cat config >/dev/null 2>&1 || restic -r "$repo" init
-    restic -r "$repo" backup /dumps /data --tag dagelijks
+    restic -r "$repo" backup /dumps /data --tag dagelijks --host selfhosted
     # oude backups opruimen: 7 dagelijkse, 4 wekelijkse, 3 maandelijkse bijhouden
-    restic -r "$repo" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+    restic -r "$repo" forget --group-by tags --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
   done
 
   echo "== Backup klaar: $(date)"

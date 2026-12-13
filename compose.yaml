@@ -41,9 +41,13 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    env_file: .env
     environment:
+      # alleen wat Authelia nodig heeft, niet heel .env
       X_AUTHELIA_CONFIG_FILTERS: template
+      DOMAIN: ${DOMAIN}
+      AUTHELIA_SESSION_SECRET: ${AUTHELIA_SESSION_SECRET}
+      AUTHELIA_STORAGE_ENCRYPTION_KEY: ${AUTHELIA_STORAGE_ENCRYPTION_KEY}
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET: ${AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET}
     volumes:
       - ./authelia:/config
     networks:
@@ -60,18 +64,6 @@ services:
       - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/authelia/api/authz/forward-auth"
       - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
       - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Email,Remote-Name"
-
-  whoami:
-    image: traefik/whoami:v1.11
-    container_name: whoami
-    restart: unless-stopped
-    networks:
-      - proxy
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.whoami.rule=PathPrefix(`/whoami`)"
-      - "traefik.http.routers.whoami.entrypoints=web"
-      - "traefik.http.routers.whoami.middlewares=https-proto,authelia"
 
   bookstack:
     image: lscr.io/linuxserver/bookstack:version-v26.03.3
@@ -94,7 +86,8 @@ services:
       - proxy         # zodat Traefik erbij kan
       - bookstack-db  # zodat BookStack bij zijn database kan
     depends_on:
-      - bookstack-db
+      bookstack-db:
+        condition: service_healthy   # pas starten als de database echt klaar is
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.bookstack.rule=PathPrefix(`/bookstack`)"
@@ -113,6 +106,14 @@ services:
       MARIADB_USER: bookstack
       MARIADB_PASSWORD: ${BOOKSTACK_DB_PASSWORD}
       MARIADB_ROOT_PASSWORD: ${BOOKSTACK_DB_ROOT_PASSWORD}
+    healthcheck:
+      # healthcheck.sh zit in het image van MariaDB
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     volumes:
       - bookstack_db:/var/lib/mysql
     networks:
@@ -120,7 +121,7 @@ services:
 
   schaakapp:
     build: ./schaakapp                             # lokaal bouwen kan nog altijd met --build
-    image: ghcr.io/abdessamad-boop/schaakapp:latest  # gebouwd door GitHub Actions
+    image: ghcr.io/abdessamad-boop/schaakapp:${SCHAAKAPP_TAG:-latest}  # versie (commit-hash) wordt gezet door GitHub Actions
     container_name: schaakapp
     restart: unless-stopped
     security_opt:
@@ -249,6 +250,8 @@ services:
     image: backup:local
     container_name: backup
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       RESTIC_PASSWORD: ${RESTIC_PASSWORD}
       BOOKSTACK_DB_ROOT_PASSWORD: ${BOOKSTACK_DB_ROOT_PASSWORD}
